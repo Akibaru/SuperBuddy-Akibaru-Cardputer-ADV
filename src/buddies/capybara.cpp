@@ -1,9 +1,9 @@
-#include "../buddy.h"
-#include "../buddy_common.h"
-#include <M5StickCPlus.h>
-#include <string.h>
+// Capybara species — ported verbatim from anthropics/claude-desktop-buddy.
+// Only changes: include path and dropped unused TFT_eSprite declaration.
+// ASCII art + animation sequences are upstream's (MIT licensed).
 
-extern TFT_eSprite spr;
+#include "../buddy_common.h"
+#include <string.h>
 
 namespace capybara {
 
@@ -27,7 +27,6 @@ static void doSleep(uint32_t t) {
   uint8_t beat = (t / 5) % sizeof(SEQ);
   buddyPrintSprite(P[SEQ[beat]], 5, 0, 0xC2A6);
 
-  // Z particles drift up-right
   int p1 = (t)     % 10;
   int p2 = (t + 4) % 10;
   int p3 = (t + 7) % 10;

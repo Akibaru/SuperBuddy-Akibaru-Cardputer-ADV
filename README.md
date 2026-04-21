@@ -1,172 +1,179 @@
-# claude-desktop-buddy
+# SuperBuddy-Akibaru-Cardputer-ADV
 
-Claude for macOS and Windows can connect Claude Cowork and Claude Code to
-maker devices over BLE, so developers and makers can build hardware that
-displays permission prompts, recent messages, and other interactions. We've
-been impressed by the creativity of the maker community around Claude -
-providing a lightweight, opt-in API is our way of making it easier to build
-fun little hardware devices that integrate with Claude.
+Author: Akibaru
 
-> **Building your own device?** You don't need any of the code here. See
-> **[REFERENCE.md](REFERENCE.md)** for the wire protocol: Nordic UART
-> Service UUIDs, JSON schemas, and the folder push transport.
+## English
 
-As an example, we built a desk pet on ESP32 that lives off permission
-approvals and interaction with Claude. It sleeps when nothing's happening,
-wakes when sessions start, gets visibly impatient when an approval prompt is
-waiting, and lets you approve or deny right from the device.
+SuperBuddy-Akibaru-Cardputer-ADV is a M5Stack Cardputer-ADV companion firmware for Claude Code and Claude Desktop. It is based on Anthropic's `claude-desktop-buddy` hardware buddy protocol and includes a local Claude Code bridge plus an M5Launcher-ready firmware image.
 
-<p align="center">
-  <img src="docs/device.jpg" alt="M5StickC Plus running the buddy firmware" width="500">
-</p>
+This project is based on https://github.com/anthropics/claude-desktop-buddy
 
-## Hardware
+Special thanks to https://github.com/bryant24hao/deskpet-firmware for the Cardputer firmware reference.
 
-The firmware targets ESP32 with the Arduino framework. As written, it
-depends on the M5StickCPlus library for its display, IMU, and button
-drivers—so you'll need that board, or a fork that swaps those drivers for
-your own pin layout.
+### One-Click Claude Code Use
 
-## Flashing
+Run this on your Windows PC from the project directory:
 
-Install
-[PlatformIO Core](https://docs.platformio.org/en/latest/core/installation/),
-then:
-
-```bash
-pio run -t upload
+```powershell
+.\Start-SuperBuddy.ps1
 ```
 
-If you're starting from a previously-flashed device, wipe it first:
+The script will create or reuse `.venv`, install host dependencies, merge Claude Code HTTP hooks into `.claude/settings.local.json`, and start the local BLE bridge in the foreground.
 
-```bash
-pio run -t erase && pio run -t upload
+Keep the PowerShell window open. Press `Ctrl+C` to stop.
+
+Setup only, without starting the bridge:
+
+```powershell
+.\Start-SuperBuddy.ps1 -SetupOnly
 ```
 
-Once running, you can also wipe everything from the device itself: **hold A
-→ settings → reset → factory reset → tap twice**.
+Expected flow:
 
-## Pairing
+1. Install and boot the M5Launcher firmware on Cardputer-ADV.
+2. Run `.\Start-SuperBuddy.ps1` on the PC.
+3. Open Claude Code in this project.
+4. When Claude Code asks for permission, approve or deny on Cardputer.
 
-To pair your device with Claude, first enable developer mode (**Help →
-Troubleshooting → Enable Developer Mode**). Then, open the Hardware Buddy
-window in **Developer → Open Hardware Buddy…**, click **Connect**, and pick
-your device from the list. macOS will prompt for Bluetooth permission on
-first connect; grant it.
+Approval keys:
 
-<p align="center">
-  <img src="docs/menu.png" alt="Developer → Open Hardware Buddy… menu item" width="420">
-  <img src="docs/hardware-buddy-window.png" alt="Hardware Buddy window with Connect button and folder drop target" width="420">
-</p>
+- `Enter`: allow once.
+- `Del`, `Backspace`, or `Esc`: deny.
 
-Once paired, the bridge auto-reconnects whenever both sides are awake.
+Runtime hotkeys:
 
-If discovery isn't finding the stick:
+- `Fn+L`: switch English/Chinese UI.
+- `Fn+=`: larger text.
+- `Fn+-`: smaller text.
+- `Fn+.`: louder.
+- `Fn+,`: quieter.
 
-- Make sure it's awake (any button press)
-- Check the stick's settings menu → bluetooth is on
+Text size defaults to `2` and cycles within `1`, `2`, and `3`. The approval screen uses the same text size setting.
 
-## Controls
+### M5Launcher Firmware
 
-|                         | Normal               | Pet         | Info        | Approval    |
-| ----------------------- | -------------------- | ----------- | ----------- | ----------- |
-| **A** (front)           | next screen          | next screen | next screen | **approve** |
-| **B** (right)           | scroll transcript    | next page   | next page   | **deny**    |
-| **Hold A**              | menu                 | menu        | menu        | menu        |
-| **Power** (left, short) | toggle screen off    |             |             |             |
-| **Power** (left, ~6s)   | hard power off       |             |             |             |
-| **Shake**               | dizzy                |             |             | —           |
-| **Face-down**           | nap (energy refills) |             |             |             |
+Build:
 
-The screen auto-powers-off after 30s of no interaction (kept on while an
-approval prompt is up). Any button press wakes it.
-
-## ASCII pets
-
-Eighteen pets, each with seven animations (sleep, idle, busy, attention,
-celebrate, dizzy, heart). Menu → "next pet" cycles them with a counter.
-Choice persists to NVS.
-
-## GIF pets
-
-If you want a custom GIF character instead of an ASCII buddy, drag a
-character pack folder onto the drop target in the Hardware Buddy window. The
-app streams it over BLE and the stick switches to GIF mode live. **Settings
-→ delete char** reverts to ASCII mode.
-
-A character pack is a folder with `manifest.json` and 96px-wide GIFs:
-
-```json
-{
-  "name": "bufo",
-  "colors": {
-    "body": "#6B8E23",
-    "bg": "#000000",
-    "text": "#FFFFFF",
-    "textDim": "#808080",
-    "ink": "#000000"
-  },
-  "states": {
-    "sleep": "sleep.gif",
-    "idle": ["idle_0.gif", "idle_1.gif", "idle_2.gif"],
-    "busy": "busy.gif",
-    "attention": "attention.gif",
-    "celebrate": "celebrate.gif",
-    "dizzy": "dizzy.gif",
-    "heart": "heart.gif"
-  }
-}
+```powershell
+$env:PLATFORMIO_CORE_DIR="$PWD\.platformio"
+python -m platformio run
 ```
 
-State values can be a single filename or an array. Arrays rotate: each
-loop-end advances to the next GIF, useful for an idle activity carousel so
-the home screen doesn't loop one clip forever.
+M5Launcher app image:
 
-GIFs are 96px wide; height up to ~140px stays on a 135×240 portrait screen.
-Crop tight to the character — transparent margins waste screen and shrink
-the sprite. `tools/prep_character.py` handles the resize: feed it source
-GIFs at any sizes and it produces a 96px-wide set where the character is the
-same scale in every state.
-
-The whole folder must fit under 1.8MB —
-`gifsicle --lossy=80 -O3 --colors 64` typically cuts 40–60%.
-
-See `characters/bufo/` for a working example.
-
-If you're iterating on a character and would rather skip the BLE round-trip,
-`tools/flash_character.py characters/bufo` stages it into `data/` and runs
-`pio run -t uploadfs` directly over USB.
-
-## The seven states
-
-| State       | Trigger                     | Feel                        |
-| ----------- | --------------------------- | --------------------------- |
-| `sleep`     | bridge not connected        | eyes closed, slow breathing |
-| `idle`      | connected, nothing urgent   | blinking, looking around    |
-| `busy`      | sessions actively running   | sweating, working           |
-| `attention` | approval pending            | alert, **LED blinks**       |
-| `celebrate` | level up (every 50K tokens) | confetti, bouncing          |
-| `dizzy`     | you shook the stick         | spiral eyes, wobbling       |
-| `heart`     | approved in under 5s        | floating hearts             |
-
-## Project layout
-
-```
-src/
-  main.cpp       — loop, state machine, UI screens
-  buddy.cpp      — ASCII species dispatch + render helpers
-  buddies/       — one file per species, seven anim functions each
-  ble_bridge.cpp — Nordic UART service, line-buffered TX/RX
-  character.cpp  — GIF decode + render
-  data.h         — wire protocol, JSON parse
-  xfer.h         — folder push receiver
-  stats.h        — NVS-backed stats, settings, owner, species choice
-characters/      — example GIF character packs
-tools/           — generators and converters
+```text
+dist/SuperBuddy-Akibaru-Cardputer-ADV-M5Launcher.bin
 ```
 
-## Availability
+Load this `.bin` through M5Launcher SD card or WebUI. It is an app image, not a merged bootloader/partition/app image.
 
-The BLE API is only available when the desktop apps are in developer mode
-(**Help → Troubleshooting → Enable Developer Mode**). It's intended for
-makers and developers and isn't an officially supported product feature.
+### Release Package
+
+After building firmware, create the release package:
+
+```powershell
+python scripts\package_release.py
+```
+
+Outputs:
+
+```text
+release/SuperBuddy-Akibaru-Cardputer-ADV/
+release/SuperBuddy-Akibaru-Cardputer-ADV.zip
+```
+
+The release package contains the M5Launcher `.bin`, one-click bridge script, bridge source, dependencies, hook example, license, release notes, and this README.
+
+### Compatibility Notes
+
+- BLE advertising still uses the `Claude-XXXX` prefix for compatibility with Claude Desktop and the local bridge.
+- The BLE link is currently unencrypted (`status.sec=false`), suitable for local experiments.
+- GIF character folder-push is not included in the M5Launcher release because M5Launcher owns the runtime partition table.
+
+## 中文
+
+SuperBuddy-Akibaru-Cardputer-ADV 是 Akibaru 为 M5Stack Cardputer-ADV 整理的 Claude Code / Claude Desktop 硬件伙伴固件。它基于 Anthropic 的 `claude-desktop-buddy` 硬件 Buddy 协议，包含 Claude Code 本地桥接程序，并输出可由 M5Launcher 加载的固件镜像。
+
+本项目基于 https://github.com/anthropics/claude-desktop-buddy
+
+特别鸣谢 https://github.com/bryant24hao/deskpet-firmware 提供 Cardputer 固件移植参考。
+
+### Claude Code 一键使用
+
+在 Windows 电脑上进入项目目录后运行：
+
+```powershell
+.\Start-SuperBuddy.ps1
+```
+
+脚本会自动创建或复用 `.venv`，安装电脑端依赖，把 Claude Code HTTP hooks 合并到 `.claude/settings.local.json`，然后以前台方式启动本地 BLE 桥接。
+
+保持 PowerShell 窗口打开。停止时按 `Ctrl+C`。
+
+只配置环境和 hooks，不启动桥接：
+
+```powershell
+.\Start-SuperBuddy.ps1 -SetupOnly
+```
+
+使用流程：
+
+1. 在 Cardputer-ADV 上通过 M5Launcher 安装并启动固件。
+2. 在电脑上运行 `.\Start-SuperBuddy.ps1`。
+3. 在这个项目中打开 Claude Code。
+4. Claude Code 请求权限时，在 Cardputer 上批准或拒绝。
+
+审批按键：
+
+- `Enter`：允许一次。
+- `Del`、`Backspace` 或 `Esc`：拒绝。
+
+运行时快捷键：
+
+- `Fn+L`：切换英文/中文界面。
+- `Fn+=`：放大字号。
+- `Fn+-`：缩小字号。
+- `Fn+.`：增大音量。
+- `Fn+,`：减小音量。
+
+字号默认是 `2`，可在 `1`、`2`、`3` 三档之间调节。审批界面同步使用同一个字号设置。
+
+### M5Launcher 固件
+
+构建：
+
+```powershell
+$env:PLATFORMIO_CORE_DIR="$PWD\.platformio"
+python -m platformio run
+```
+
+M5Launcher app 镜像：
+
+```text
+dist/SuperBuddy-Akibaru-Cardputer-ADV-M5Launcher.bin
+```
+
+通过 M5Launcher 的 SD 卡或 WebUI 加载这个 `.bin`。它是 app image，不是 bootloader + partition table + app 的 merged image。
+
+### 发布包
+
+构建固件后生成发布包：
+
+```powershell
+python scripts\package_release.py
+```
+
+输出：
+
+```text
+release/SuperBuddy-Akibaru-Cardputer-ADV/
+release/SuperBuddy-Akibaru-Cardputer-ADV.zip
+```
+
+发布包包含 M5Launcher `.bin`、一键桥接脚本、桥接源码、依赖文件、Claude Code hook 示例、许可证、release notes 和本说明。
+
+### 兼容说明
+
+- BLE 广播名仍保留 `Claude-XXXX` 前缀，用于兼容 Claude Desktop 和本地桥接程序。
+- 当前 BLE 链路未加密（`status.sec=false`），适合本地实验。
+- M5Launcher 发布版不包含 GIF character folder-push，因为 M5Launcher 场景下运行时分区表由 Launcher 管理。
